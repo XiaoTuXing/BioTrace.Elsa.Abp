@@ -47,6 +47,8 @@ public class ElsaAbpHostDataSeedContributor : ElsaAbpPermissionDataSeedContribut
             AbpElsaPermissions.NotReadOnly,
             "AbpTenantManagement.Tenants");
 
+        await GrantRolePermissionsAsync(adminRole.Name, LibraryPermissions.GetAll());
+
         await uow.CompleteAsync();
     }
 }

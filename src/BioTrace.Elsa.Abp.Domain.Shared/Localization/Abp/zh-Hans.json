@@ -4,6 +4,23 @@
     "MyAccount": "我的账户",
     "SamplePageMessage": "Abp 模块的示例页面",
     "Abp:ElsaConnectionStringNotConfigured": "未配置连接串 '{ConnectionStringName}'，请在 appsettings 的 ConnectionStrings 中添加。",
-    "Abp:ElsaPersistenceNotConfigured": "未配置 Elsa EF Core 持久化。请在调用方项目中引用 Elsa.Persistence.EFCore.{Provider} 并重写 ElsaAbpAspNetCoreModule.ConfigureElsaPersistence。"
+    "Abp:ElsaPersistenceNotConfigured": "未配置 Elsa EF Core 持久化。请在调用方项目中引用 Elsa.Persistence.EFCore.{Provider} 并重写 ElsaAbpAspNetCoreModule.ConfigureElsaPersistence。",
+    "Permission:Library": "图书管理",
+    "Permission:Library.Books": "图书",
+    "Permission:Library.Books.Create": "新建图书",
+    "Permission:Library.Books.Edit": "编辑图书",
+    "Permission:Library.Books.Delete": "删除图书",
+    "Permission:Library.Authors": "作者",
+    "Permission:Library.Authors.Create": "新建作者",
+    "Permission:Library.Authors.Edit": "编辑作者",
+    "Permission:Library.Authors.Delete": "删除作者",
+    "Permission:Library.Categories": "分类",
+    "Permission:Library.Categories.Create": "新建分类",
+    "Permission:Library.Categories.Edit": "编辑分类",
+    "Permission:Library.Categories.Delete": "删除分类",
+    "Permission:Library.Readers": "读者",
+    "Permission:Library.Readers.Create": "新建读者",
+    "Permission:Library.Readers.Edit": "编辑读者",
+    "Permission:Library.Readers.Delete": "删除读者"
   }
 }

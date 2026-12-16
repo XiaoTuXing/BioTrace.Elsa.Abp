@@ -129,6 +129,8 @@ public class ElsaAbpMultiTenancyHostDataSeedContributor : ElsaAbpPermissionDataS
                 AbpElsaPermissions.WorkflowInstances.Cancel,
                 AbpElsaPermissions.WorkflowInstances.Delete);
 
+            await GrantRolePermissionsAsync(adminRole.Name, LibraryPermissions.GetAll());
+
             await GrantRolePermissionsAsync(designerRole.Name,
                 AbpElsaPermissions.WorkflowDefinitions.Read,
                 AbpElsaPermissions.WorkflowInstances.Read);

@@ -27,6 +27,23 @@
     "Permission:Abp.Elsa.Tasks": "Tasks",
     "Permission:Abp.Elsa.Tasks.Complete": "Complete tasks",
     "Permission:Abp.Elsa.HttpEndpoints": "HTTP workflow endpoints",
-    "Permission:Abp.Elsa.HttpEndpoints.Invoke": "Invoke HTTP workflow endpoints"
+    "Permission:Abp.Elsa.HttpEndpoints.Invoke": "Invoke HTTP workflow endpoints",
+    "Permission:Library": "Library",
+    "Permission:Library.Books": "Books",
+    "Permission:Library.Books.Create": "Create books",
+    "Permission:Library.Books.Edit": "Edit books",
+    "Permission:Library.Books.Delete": "Delete books",
+    "Permission:Library.Authors": "Authors",
+    "Permission:Library.Authors.Create": "Create authors",
+    "Permission:Library.Authors.Edit": "Edit authors",
+    "Permission:Library.Authors.Delete": "Delete authors",
+    "Permission:Library.Categories": "Categories",
+    "Permission:Library.Categories.Create": "Create categories",
+    "Permission:Library.Categories.Edit": "Edit categories",
+    "Permission:Library.Categories.Delete": "Delete categories",
+    "Permission:Library.Readers": "Readers",
+    "Permission:Library.Readers.Create": "Create readers",
+    "Permission:Library.Readers.Edit": "Edit readers",
+    "Permission:Library.Readers.Delete": "Delete readers"
   }
 }

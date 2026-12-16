@@ -166,6 +166,11 @@ public class AbpHttpApiHostModule : AbpModule
             options.CheckLibs = false;
         });
 
+        Configure<AbpAspNetCoreMvcOptions>(options =>
+        {
+            options.ConventionalControllers.Create(typeof(AbpApplicationModule).Assembly);
+        });
+
         ConfigureElsaHost(context, configuration);
 
         ConfigureAuthentication(context);

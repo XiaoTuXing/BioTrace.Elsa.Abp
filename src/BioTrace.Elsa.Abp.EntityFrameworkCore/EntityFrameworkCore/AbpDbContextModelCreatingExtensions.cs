@@ -1,5 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using BioTrace.Elsa.Abp.Books;
+using BioTrace.Elsa.Abp.Readers;
+using Microsoft.EntityFrameworkCore;
 using Volo.Abp;
+using Volo.Abp.EntityFrameworkCore.Modeling;
 
 namespace BioTrace.Elsa.Abp.EntityFrameworkCore;
 
@@ -10,24 +13,57 @@ public static class AbpDbContextModelCreatingExtensions
     {
         Check.NotNull(builder, nameof(builder));
 
-        /* Configure all entities here. Example:
-
-        builder.Entity<Question>(b =>
+        builder.Entity<Book>(b =>
         {
-            //Configure table & schema name
-            b.ToTable(AbpDbProperties.DbTablePrefix + "Questions", AbpDbProperties.DbSchema);
-
+            b.ToTable(AbpDbProperties.DbTablePrefix + "Books", AbpDbProperties.DbSchema);
             b.ConfigureByConvention();
 
-            //Properties
-            b.Property(q => q.Title).IsRequired().HasMaxLength(QuestionConsts.MaxTitleLength);
+            b.Property(x => x.Name).IsRequired().HasMaxLength(BookConsts.MaxNameLength);
+            b.Property(x => x.Price).HasPrecision(18, 2);
 
-            //Relations
-            b.HasMany(question => question.Tags).WithOne().HasForeignKey(qt => qt.QuestionId);
+            b.HasMany(x => x.Authors).WithMany().UsingEntity(j =>
+                j.ToTable(AbpDbProperties.DbTablePrefix + "BookAuthors", AbpDbProperties.DbSchema));
+            b.HasMany(x => x.Categories).WithMany().UsingEntity(j =>
+                j.ToTable(AbpDbProperties.DbTablePrefix + "BookCategories", AbpDbProperties.DbSchema));
 
-            //Indexes
-            b.HasIndex(q => q.CreationTime);
+            b.HasIndex(x => x.Name);
         });
-        */
+
+        builder.Entity<Author>(b =>
+        {
+            b.ToTable(AbpDbProperties.DbTablePrefix + "Authors", AbpDbProperties.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Name).IsRequired().HasMaxLength(AuthorConsts.MaxNameLength);
+
+            b.HasIndex(x => x.Name);
+        });
+
+        builder.Entity<Category>(b =>
+        {
+            b.ToTable(AbpDbProperties.DbTablePrefix + "Categories", AbpDbProperties.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Name).IsRequired().HasMaxLength(CategoryConsts.MaxNameLength);
+
+            b.HasIndex(x => x.Name);
+        });
+
+        builder.Entity<Reader>(b =>
+        {
+            b.ToTable(AbpDbProperties.DbTablePrefix + "Readers", AbpDbProperties.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.FirstName).IsRequired().HasMaxLength(ReaderConsts.MaxFirstNameLength);
+            b.Property(x => x.LastName).IsRequired().HasMaxLength(ReaderConsts.MaxLastNameLength);
+            b.Property(x => x.PhoneNumber).HasMaxLength(ReaderConsts.MaxPhoneNumberLength);
+            b.Property(x => x.Email).HasMaxLength(ReaderConsts.MaxEmailLength);
+            b.Property(x => x.StreetAddress).HasMaxLength(ReaderConsts.MaxStreetAddressLength);
+            b.Property(x => x.City).HasMaxLength(ReaderConsts.MaxCityLength);
+            b.Property(x => x.State).HasMaxLength(ReaderConsts.MaxStateLength);
+            b.Property(x => x.Zip).HasMaxLength(ReaderConsts.MaxZipLength);
+
+            b.HasIndex(x => x.LastName);
+        });
     }
 }
