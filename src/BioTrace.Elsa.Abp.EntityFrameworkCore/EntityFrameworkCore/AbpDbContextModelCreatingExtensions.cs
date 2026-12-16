@@ -1,4 +1,5 @@
 ﻿using BioTrace.Elsa.Abp.Books;
+using BioTrace.Elsa.Abp.Borrowing;
 using BioTrace.Elsa.Abp.Readers;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp;
@@ -64,6 +65,19 @@ public static class AbpDbContextModelCreatingExtensions
             b.Property(x => x.Zip).HasMaxLength(ReaderConsts.MaxZipLength);
 
             b.HasIndex(x => x.LastName);
+        });
+
+        builder.Entity<BorrowRequest>(b =>
+        {
+            b.ToTable(AbpDbProperties.DbTablePrefix + "BorrowRequests", AbpDbProperties.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Remark).HasMaxLength(BorrowRequestConsts.MaxRemarkLength);
+            b.Property(x => x.ApprovalComment).HasMaxLength(BorrowRequestConsts.MaxApprovalCommentLength);
+
+            b.HasIndex(x => x.ReaderId);
+            b.HasIndex(x => x.BookId);
+            b.HasIndex(x => x.Status);
         });
     }
 }

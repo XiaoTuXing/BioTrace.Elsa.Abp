@@ -78,6 +78,23 @@ public class LibraryPermissionDefinitionProvider : PermissionDefinitionProvider
             LibraryPermissions.Readers.Delete,
             L("Permission:Library.Readers.Delete"),
             multiTenancySide: MultiTenancySides.Both);
+
+        var borrowRequests = libraryGroup.AddPermission(
+            LibraryPermissions.BorrowRequests.Default,
+            L("Permission:Library.BorrowRequests"),
+            multiTenancySide: MultiTenancySides.Both);
+        borrowRequests.AddChild(
+            LibraryPermissions.BorrowRequests.Create,
+            L("Permission:Library.BorrowRequests.Create"),
+            multiTenancySide: MultiTenancySides.Both);
+        borrowRequests.AddChild(
+            LibraryPermissions.BorrowRequests.Approve,
+            L("Permission:Library.BorrowRequests.Approve"),
+            multiTenancySide: MultiTenancySides.Both);
+        borrowRequests.AddChild(
+            LibraryPermissions.BorrowRequests.Lend,
+            L("Permission:Library.BorrowRequests.Lend"),
+            multiTenancySide: MultiTenancySides.Both);
     }
 
     private static LocalizableString L(string name)

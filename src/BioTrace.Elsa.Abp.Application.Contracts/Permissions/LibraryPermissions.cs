@@ -38,6 +38,14 @@ public static class LibraryPermissions
         public const string Delete = Default + ".Delete";
     }
 
+    public static class BorrowRequests
+    {
+        public const string Default = GroupName + ".BorrowRequests";
+        public const string Create = Default + ".Create";
+        public const string Approve = Default + ".Approve";
+        public const string Lend = Default + ".Lend";
+    }
+
     public static string[] GetAll()
     {
         return ReflectionHelper

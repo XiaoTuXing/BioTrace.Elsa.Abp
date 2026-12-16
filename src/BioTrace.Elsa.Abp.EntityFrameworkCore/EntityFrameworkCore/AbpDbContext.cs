@@ -1,4 +1,5 @@
 using BioTrace.Elsa.Abp.Books;
+using BioTrace.Elsa.Abp.Borrowing;
 using BioTrace.Elsa.Abp.Readers;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.Data;
@@ -16,6 +17,8 @@ public class AbpDbContext : AbpDbContext<AbpDbContext>, IAbpDbContext
     public DbSet<Category> Categories { get; set; }
 
     public DbSet<Reader> Readers { get; set; }
+
+    public DbSet<BorrowRequest> BorrowRequests { get; set; }
 
     public AbpDbContext(DbContextOptions<AbpDbContext> options)
         : base(options)

@@ -44,6 +44,12 @@
     "Permission:Library.Readers": "Readers",
     "Permission:Library.Readers.Create": "Create readers",
     "Permission:Library.Readers.Edit": "Edit readers",
-    "Permission:Library.Readers.Delete": "Delete readers"
+    "Permission:Library.Readers.Delete": "Delete readers",
+    "Permission:Library.BorrowRequests": "Borrow requests",
+    "Permission:Library.BorrowRequests.Create": "Create borrow requests",
+    "Permission:Library.BorrowRequests.Approve": "Approve borrow requests",
+    "Permission:Library.BorrowRequests.Lend": "Lend and return books",
+    "Abp:BorrowRequestInvalidTransition": "This operation is not allowed in status '{CurrentStatus}'. Expected status: {ExpectedStatus}.",
+    "BorrowRequestDueDateMustBeFuture": "The due date must be later than the current time."
   }
 }
