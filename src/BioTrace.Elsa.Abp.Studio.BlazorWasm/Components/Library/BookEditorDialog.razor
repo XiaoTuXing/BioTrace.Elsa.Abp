@@ -1,0 +1,122 @@
+@using BioTrace.Elsa.Abp.Books
+@using BioTrace.Elsa.Abp.Studio.Services
+@using Variant = MudBlazor.Variant
+@inject ILibraryApiService LibraryApi
+
+<MudDialog>
+    <DialogContent>
+        <EditForm EditContext="_editContext" OnValidSubmit="OnValidSubmit">
+            <DataAnnotationsValidator />
+            <MudTextField @bind-Value="_model.Name"
+                          For="@(() => _model.Name)"
+                          Label="Title"
+                          Class="mb-3"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense" />
+            <MudGrid Spacing="2" Class="mb-1">
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_model.PublishDate"
+                                   Label="Publish date"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudNumericField @bind-Value="_model.Price"
+                                     For="@(() => _model.Price)"
+                                     Label="Price"
+                                     Min="0m"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+            </MudGrid>
+            <MudSelect T="Guid"
+                       MultiSelection="true"
+                       SelectedValues="_authorIds"
+                       SelectedValuesChanged="OnAuthorsChanged"
+                       Label="Authors"
+                       Class="mb-3"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                @foreach (var author in _authors)
+                {
+                    <MudSelectItem T="Guid" Value="@author.Id">@author.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="Guid"
+                       MultiSelection="true"
+                       SelectedValues="_categoryIds"
+                       SelectedValuesChanged="OnCategoriesChanged"
+                       Label="Categories"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                @foreach (var category in _categories)
+                {
+                    <MudSelectItem T="Guid" Value="@category.Id">@category.Name</MudSelectItem>
+                }
+            </MudSelect>
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="OnCancelClicked">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="OnSubmitClicked">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private BookCreateUpdateDto _model = new();
+    private EditContext _editContext = default!;
+    private List<AuthorDto> _authors = [];
+    private List<CategoryDto> _categories = [];
+    private IReadOnlyCollection<Guid> _authorIds = [];
+    private IReadOnlyCollection<Guid> _categoryIds = [];
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public BookCreateUpdateDto? Model { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Model is not null)
+        {
+            _model = new BookCreateUpdateDto
+            {
+                Name = Model.Name,
+                PublishDate = Model.PublishDate,
+                Price = Model.Price
+            };
+
+            _authorIds = Model.AuthorIds;
+            _categoryIds = Model.CategoryIds;
+        }
+
+        _editContext = new EditContext(_model);
+
+        var authors = await LibraryApi.GetAuthorsAsync(0, 1000);
+        _authors = authors.Items;
+
+        var categories = await LibraryApi.GetCategoriesAsync(0, 1000);
+        _categories = categories.Items;
+    }
+
+    private void OnAuthorsChanged(IReadOnlyCollection<Guid> value) => _authorIds = value;
+
+    private void OnCategoriesChanged(IReadOnlyCollection<Guid> value) => _categoryIds = value;
+
+    private void OnCancelClicked() => MudDialog.Cancel();
+
+    private void OnSubmitClicked()
+    {
+        if (_editContext.Validate())
+        {
+            OnValidSubmit();
+        }
+    }
+
+    private void OnValidSubmit()
+    {
+        _model.AuthorIds = _authorIds.ToArray();
+        _model.CategoryIds = _categoryIds.ToArray();
+
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

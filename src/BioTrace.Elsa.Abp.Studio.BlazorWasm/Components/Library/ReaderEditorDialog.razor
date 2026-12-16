@@ -1,0 +1,120 @@
+@using BioTrace.Elsa.Abp.Readers
+@using Variant = MudBlazor.Variant
+
+<MudDialog>
+    <DialogContent>
+        <EditForm EditContext="_editContext" OnValidSubmit="OnValidSubmit">
+            <DataAnnotationsValidator />
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.FirstName"
+                                  For="@(() => _model.FirstName)"
+                                  Label="First name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.LastName"
+                                  For="@(() => _model.LastName)"
+                                  Label="Last name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_model.Birthday"
+                                   Label="Birthday"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_model.PhoneNumber"
+                                  For="@(() => _model.PhoneNumber)"
+                                  Label="Phone number"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.Email"
+                                  For="@(() => _model.Email)"
+                                  Label="Email"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.StreetAddress"
+                                  For="@(() => _model.StreetAddress)"
+                                  Label="Street address"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="_model.City"
+                                  For="@(() => _model.City)"
+                                  Label="City"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="_model.State"
+                                  For="@(() => _model.State)"
+                                  Label="State"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="_model.Zip"
+                                  For="@(() => _model.Zip)"
+                                  Label="Zip"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+            </MudGrid>
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="OnCancelClicked">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="OnSubmitClicked">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private ReaderCreateUpdateDto _model = new();
+    private EditContext _editContext = default!;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public ReaderCreateUpdateDto? Model { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Model is not null)
+        {
+            _model = new ReaderCreateUpdateDto
+            {
+                FirstName = Model.FirstName,
+                LastName = Model.LastName,
+                Birthday = Model.Birthday,
+                PhoneNumber = Model.PhoneNumber,
+                Email = Model.Email,
+                StreetAddress = Model.StreetAddress,
+                City = Model.City,
+                State = Model.State,
+                Zip = Model.Zip
+            };
+        }
+
+        _editContext = new EditContext(_model);
+    }
+
+    private void OnCancelClicked() => MudDialog.Cancel();
+
+    private void OnSubmitClicked()
+    {
+        if (_editContext.Validate())
+        {
+            OnValidSubmit();
+        }
+    }
+
+    private void OnValidSubmit() => MudDialog.Close(DialogResult.Ok(_model));
+}

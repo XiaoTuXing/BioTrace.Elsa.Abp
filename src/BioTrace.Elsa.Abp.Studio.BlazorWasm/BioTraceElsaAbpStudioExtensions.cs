@@ -1,6 +1,8 @@
 using BioTrace.Elsa.Abp.Studio.Components;
 using BioTrace.Elsa.Abp.Studio.Extensions;
+using BioTrace.Elsa.Abp.Studio.Features;
 using BioTrace.Elsa.Abp.Studio.Http;
+using BioTrace.Elsa.Abp.Studio.Menu;
 using BioTrace.Elsa.Abp.Studio.Services;
 using Elsa.Studio.Authentication.Abstractions.ComponentProviders;
 using Elsa.Studio.Authentication.OpenIdConnect.BlazorWasm.Extensions;
@@ -156,6 +158,15 @@ public static class BioTraceElsaAbpStudioExtensions
                 client.BaseAddress = new Uri(authority + "/");
             })
             .AddHttpMessageHandler<AbpTenantHeaderDelegatingHandler>();
+
+        services.AddHttpClient<ILibraryApiService, LibraryApiService>(client =>
+            {
+                client.BaseAddress = new Uri(authority + "/");
+            })
+            .AddHttpMessageHandler<AbpTenantHeaderDelegatingHandler>();
+
+        services.AddScoped<IFeature, LibraryFeature>();
+        services.AddSingleton<IMenuProvider, LibraryMenu>();
 
         services.AddScoped<ICreateWorkflowDialogComponentProvider, AbpCreateWorkflowDialogComponentProvider>();
     }

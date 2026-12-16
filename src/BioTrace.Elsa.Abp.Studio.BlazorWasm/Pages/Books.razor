@@ -1,0 +1,164 @@
+@page "/library/books"
+@using BioTrace.Elsa.Abp.Books
+@using BioTrace.Elsa.Abp.Studio.Components.Library
+@using BioTrace.Elsa.Abp.Studio.Services
+@using Variant = MudBlazor.Variant
+@inject ILibraryApiService LibraryApi
+@inject IDialogService DialogService
+@inject IAbpStudioTenantContext TenantContext
+@implements IDisposable
+
+<MudText Typo="Typo.h5" Class="mb-4">Books</MudText>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4" CloseIconClicked="() => _error = null">@_error</MudAlert>
+}
+
+<MudButton Color="Color.Primary"
+           Variant="Variant.Filled"
+           StartIcon="Icons.Material.Filled.Add"
+           Class="mb-4"
+           OnClick="OnCreateClicked">
+    New book
+</MudButton>
+
+<MudTable T="BookDto"
+          @ref="_table"
+          ServerData="LoadAsync"
+          Dense="true"
+          Hover="true"
+          Striped="true">
+    <HeaderContent>
+        <MudTh>Title</MudTh>
+        <MudTh>Authors</MudTh>
+        <MudTh>Categories</MudTh>
+        <MudTh>Publish date</MudTh>
+        <MudTh>Price</MudTh>
+        <MudTh Style="width: 120px;">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Title">@context.Name</MudTd>
+        <MudTd DataLabel="Authors">@string.Join(", ", context.Authors.Select(a => a.Name))</MudTd>
+        <MudTd DataLabel="Categories">@string.Join(", ", context.Categories.Select(c => c.Name))</MudTd>
+        <MudTd DataLabel="Publish date">@context.PublishDate?.ToString("yyyy-MM-dd")</MudTd>
+        <MudTd DataLabel="Price">@context.Price</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudIconButton Icon="Icons.Material.Filled.Edit"
+                           Size="Size.Small"
+                           OnClick="() => OnEditClicked(context)" />
+            <MudIconButton Icon="Icons.Material.Filled.Delete"
+                           Size="Size.Small"
+                           Color="Color.Error"
+                           OnClick="() => OnDeleteClicked(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No books yet.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<BookDto> _table = default!;
+    private string? _error;
+
+    protected override void OnInitialized() => TenantContext.TenantChanged += OnTenantChanged;
+
+    public void Dispose() => TenantContext.TenantChanged -= OnTenantChanged;
+
+    private void OnTenantChanged() => InvokeAsync(async () =>
+    {
+        if (_table is not null)
+        {
+            await _table.ReloadServerData();
+        }
+    });
+
+    private async Task<TableData<BookDto>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _error = null;
+            var page = await LibraryApi.GetBooksAsync(state.Page * state.PageSize, state.PageSize, cancellationToken);
+            return new TableData<BookDto> { TotalItems = (int)page.TotalCount, Items = page.Items };
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            return new TableData<BookDto> { TotalItems = 0, Items = [] };
+        }
+    }
+
+    private async Task OnCreateClicked()
+    {
+        var model = await AskForBookAsync("New book", null);
+        if (model is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.CreateBookAsync(model));
+    }
+
+    private async Task OnEditClicked(BookDto book)
+    {
+        var model = await AskForBookAsync("Edit book", new BookCreateUpdateDto
+        {
+            Name = book.Name,
+            PublishDate = book.PublishDate,
+            Price = book.Price,
+            AuthorIds = book.Authors.Select(a => a.Id).ToArray(),
+            CategoryIds = book.Categories.Select(c => c.Id).ToArray()
+        });
+
+        if (model is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.UpdateBookAsync(book.Id, model));
+    }
+
+    private async Task OnDeleteClicked(BookDto book)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete book",
+            $"Delete '{book.Name}'?",
+            "Delete",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.DeleteBookAsync(book.Id));
+    }
+
+    private async Task<BookCreateUpdateDto?> AskForBookAsync(string title, BookCreateUpdateDto? model)
+    {
+        var parameters = new DialogParameters { ["Model"] = model };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Medium };
+
+        var dialog = await DialogService.ShowAsync<BookEditorDialog>(title, parameters, options);
+        var result = await dialog.Result;
+
+        return result is { Canceled: false, Data: BookCreateUpdateDto submitted } ? submitted : null;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await _table.ReloadServerData();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

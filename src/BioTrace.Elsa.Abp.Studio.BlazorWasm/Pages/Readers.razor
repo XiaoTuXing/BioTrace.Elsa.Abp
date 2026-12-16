@@ -1,0 +1,166 @@
+@page "/library/readers"
+@using BioTrace.Elsa.Abp.Readers
+@using BioTrace.Elsa.Abp.Studio.Components.Library
+@using BioTrace.Elsa.Abp.Studio.Services
+@using Variant = MudBlazor.Variant
+@inject ILibraryApiService LibraryApi
+@inject IDialogService DialogService
+@inject IAbpStudioTenantContext TenantContext
+@implements IDisposable
+
+<MudText Typo="Typo.h5" Class="mb-4">Readers</MudText>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4" CloseIconClicked="() => _error = null">@_error</MudAlert>
+}
+
+<MudButton Color="Color.Primary"
+           Variant="Variant.Filled"
+           StartIcon="Icons.Material.Filled.Add"
+           Class="mb-4"
+           OnClick="OnCreateClicked">
+    New reader
+</MudButton>
+
+<MudTable T="ReaderDto"
+          @ref="_table"
+          ServerData="LoadAsync"
+          Dense="true"
+          Hover="true"
+          Striped="true">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh>Email</MudTh>
+        <MudTh>Phone</MudTh>
+        <MudTh>City</MudTh>
+        <MudTh Style="width: 120px;">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Name">@context.FirstName @context.LastName</MudTd>
+        <MudTd DataLabel="Email">@context.Email</MudTd>
+        <MudTd DataLabel="Phone">@context.PhoneNumber</MudTd>
+        <MudTd DataLabel="City">@context.City</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudIconButton Icon="Icons.Material.Filled.Edit"
+                           Size="Size.Small"
+                           OnClick="() => OnEditClicked(context)" />
+            <MudIconButton Icon="Icons.Material.Filled.Delete"
+                           Size="Size.Small"
+                           Color="Color.Error"
+                           OnClick="() => OnDeleteClicked(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No readers yet.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<ReaderDto> _table = default!;
+    private string? _error;
+
+    protected override void OnInitialized() => TenantContext.TenantChanged += OnTenantChanged;
+
+    public void Dispose() => TenantContext.TenantChanged -= OnTenantChanged;
+
+    private void OnTenantChanged() => InvokeAsync(async () =>
+    {
+        if (_table is not null)
+        {
+            await _table.ReloadServerData();
+        }
+    });
+
+    private async Task<TableData<ReaderDto>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _error = null;
+            var page = await LibraryApi.GetReadersAsync(state.Page * state.PageSize, state.PageSize, cancellationToken);
+            return new TableData<ReaderDto> { TotalItems = (int)page.TotalCount, Items = page.Items };
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            return new TableData<ReaderDto> { TotalItems = 0, Items = [] };
+        }
+    }
+
+    private async Task OnCreateClicked()
+    {
+        var model = await AskForReaderAsync("New reader", null);
+        if (model is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.CreateReaderAsync(model));
+    }
+
+    private async Task OnEditClicked(ReaderDto reader)
+    {
+        var model = await AskForReaderAsync("Edit reader", new ReaderCreateUpdateDto
+        {
+            FirstName = reader.FirstName,
+            LastName = reader.LastName,
+            Birthday = reader.Birthday,
+            PhoneNumber = reader.PhoneNumber,
+            Email = reader.Email,
+            StreetAddress = reader.StreetAddress,
+            City = reader.City,
+            State = reader.State,
+            Zip = reader.Zip
+        });
+
+        if (model is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.UpdateReaderAsync(reader.Id, model));
+    }
+
+    private async Task OnDeleteClicked(ReaderDto reader)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete reader",
+            $"Delete '{reader.FirstName} {reader.LastName}'?",
+            "Delete",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.DeleteReaderAsync(reader.Id));
+    }
+
+    private async Task<ReaderCreateUpdateDto?> AskForReaderAsync(string title, ReaderCreateUpdateDto? model)
+    {
+        var parameters = new DialogParameters { ["Model"] = model };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Medium };
+
+        var dialog = await DialogService.ShowAsync<ReaderEditorDialog>(title, parameters, options);
+        var result = await dialog.Result;
+
+        return result is { Canceled: false, Data: ReaderCreateUpdateDto submitted } ? submitted : null;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await _table.ReloadServerData();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

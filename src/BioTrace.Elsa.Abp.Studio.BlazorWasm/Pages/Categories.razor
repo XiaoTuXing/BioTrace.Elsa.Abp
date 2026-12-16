@@ -1,0 +1,148 @@
+@page "/library/categories"
+@using BioTrace.Elsa.Abp.Books
+@using BioTrace.Elsa.Abp.Studio.Components.Library
+@using BioTrace.Elsa.Abp.Studio.Services
+@using Variant = MudBlazor.Variant
+@inject ILibraryApiService LibraryApi
+@inject IDialogService DialogService
+@inject IAbpStudioTenantContext TenantContext
+@implements IDisposable
+
+<MudText Typo="Typo.h5" Class="mb-4">Categories</MudText>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4" CloseIconClicked="() => _error = null">@_error</MudAlert>
+}
+
+<MudButton Color="Color.Primary"
+           Variant="Variant.Filled"
+           StartIcon="Icons.Material.Filled.Add"
+           Class="mb-4"
+           OnClick="OnCreateClicked">
+    New category
+</MudButton>
+
+<MudTable T="CategoryDto"
+          @ref="_table"
+          ServerData="LoadAsync"
+          Dense="true"
+          Hover="true"
+          Striped="true">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh Style="width: 120px;">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Name">@context.Name</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudIconButton Icon="Icons.Material.Filled.Edit"
+                           Size="Size.Small"
+                           OnClick="() => OnEditClicked(context)" />
+            <MudIconButton Icon="Icons.Material.Filled.Delete"
+                           Size="Size.Small"
+                           Color="Color.Error"
+                           OnClick="() => OnDeleteClicked(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No categories yet.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<CategoryDto> _table = default!;
+    private string? _error;
+
+    protected override void OnInitialized() => TenantContext.TenantChanged += OnTenantChanged;
+
+    public void Dispose() => TenantContext.TenantChanged -= OnTenantChanged;
+
+    private void OnTenantChanged() => InvokeAsync(async () =>
+    {
+        if (_table is not null)
+        {
+            await _table.ReloadServerData();
+        }
+    });
+
+    private async Task<TableData<CategoryDto>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _error = null;
+            var page = await LibraryApi.GetCategoriesAsync(state.Page * state.PageSize, state.PageSize, cancellationToken);
+            return new TableData<CategoryDto> { TotalItems = (int)page.TotalCount, Items = page.Items };
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            return new TableData<CategoryDto> { TotalItems = 0, Items = [] };
+        }
+    }
+
+    private async Task OnCreateClicked()
+    {
+        var name = await AskForNameAsync("New category", string.Empty);
+        if (name is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.CreateCategoryAsync(new CategoryCreateUpdateDto { Name = name }));
+    }
+
+    private async Task OnEditClicked(CategoryDto category)
+    {
+        var name = await AskForNameAsync("Edit category", category.Name);
+        if (name is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.UpdateCategoryAsync(category.Id, new CategoryCreateUpdateDto { Name = name }));
+    }
+
+    private async Task OnDeleteClicked(CategoryDto category)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete category",
+            $"Delete '{category.Name}'?",
+            "Delete",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.DeleteCategoryAsync(category.Id));
+    }
+
+    private async Task<string?> AskForNameAsync(string title, string currentName)
+    {
+        var parameters = new DialogParameters { ["Name"] = currentName };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+
+        var dialog = await DialogService.ShowAsync<NameEditorDialog>(title, parameters, options);
+        var result = await dialog.Result;
+
+        return result is { Canceled: false, Data: string name } ? name : null;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await _table.ReloadServerData();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}
