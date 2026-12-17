@@ -17,7 +17,7 @@ public class BorrowRequest : FullAuditedAggregateRoot<Guid>, IMultiTenant
 
     public string? ApprovalComment { get; protected set; }
 
-    public Guid? WorkflowInstanceId { get; protected set; }
+    public string? WorkflowInstanceId { get; protected set; }
 
     public DateTime? DueDate { get; protected set; }
 
@@ -41,7 +41,7 @@ public class BorrowRequest : FullAuditedAggregateRoot<Guid>, IMultiTenant
         Status = BorrowRequestStatus.Submitted;
     }
 
-    public void StartApproval(Guid workflowInstanceId)
+    public void StartApproval(string workflowInstanceId)
     {
         EnsureStatus(BorrowRequestStatus.Submitted);
         WorkflowInstanceId = workflowInstanceId;

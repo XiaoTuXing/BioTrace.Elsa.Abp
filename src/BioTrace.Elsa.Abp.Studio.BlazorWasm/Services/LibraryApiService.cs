@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using BioTrace.Elsa.Abp.Books;
+using BioTrace.Elsa.Abp.Borrowing;
 using BioTrace.Elsa.Abp.Readers;
 using BioTrace.Elsa.Abp.Studio.Models;
 using Elsa.Studio.Authentication.OpenIdConnect.Contracts;
@@ -14,6 +15,7 @@ public class LibraryApiService : ILibraryApiService
     private const string AuthorsPath = "api/app/author";
     private const string CategoriesPath = "api/app/category";
     private const string ReadersPath = "api/app/reader";
+    private const string BorrowRequestsPath = "api/app/borrow-request";
 
     private readonly HttpClient _httpClient;
     private readonly ITokenProvider _tokenProvider;
@@ -72,16 +74,61 @@ public class LibraryApiService : ILibraryApiService
     public Task DeleteReaderAsync(Guid id, CancellationToken cancellationToken = default)
         => DeleteAsync(ReadersPath, id, cancellationToken);
 
+    public async Task<PagedResult<BorrowRequestDto>> GetBorrowRequestsAsync(
+        int skipCount,
+        int maxResultCount,
+        BorrowRequestStatus? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = $"?SkipCount={skipCount}&MaxResultCount={maxResultCount}";
+        if (status.HasValue)
+        {
+            query += $"&Status={(int)status.Value}";
+        }
+
+        return await GetPagedAsync<BorrowRequestDto>($"{BorrowRequestsPath}{query}", cancellationToken);
+    }
+
+    public Task<BorrowRequestDto> CreateBorrowRequestAsync(CreateBorrowRequestDto input, CancellationToken cancellationToken = default)
+        => SendAsync<CreateBorrowRequestDto, BorrowRequestDto>(HttpMethod.Post, BorrowRequestsPath, input, cancellationToken);
+
+    public Task<BorrowRequestDto> ApproveBorrowRequestAsync(Guid id, string? comment, CancellationToken cancellationToken = default)
+        => SendAsync<BorrowRequestApprovalDto, BorrowRequestDto>(
+            HttpMethod.Post,
+            $"{BorrowRequestsPath}/{id:D}/approve",
+            new BorrowRequestApprovalDto { Comment = comment },
+            cancellationToken);
+
+    public Task<BorrowRequestDto> RejectBorrowRequestAsync(Guid id, string? comment, CancellationToken cancellationToken = default)
+        => SendAsync<BorrowRequestApprovalDto, BorrowRequestDto>(
+            HttpMethod.Post,
+            $"{BorrowRequestsPath}/{id:D}/reject",
+            new BorrowRequestApprovalDto { Comment = comment },
+            cancellationToken);
+
+    public Task<BorrowRequestDto> LendBorrowRequestAsync(Guid id, DateTime dueDate, CancellationToken cancellationToken = default)
+        => SendAsync<LendBorrowRequestDto, BorrowRequestDto>(
+            HttpMethod.Post,
+            $"{BorrowRequestsPath}/{id:D}/lend",
+            new LendBorrowRequestDto { DueDate = dueDate },
+            cancellationToken);
+
+    public Task<BorrowRequestDto> ReturnBorrowRequestAsync(Guid id, CancellationToken cancellationToken = default)
+        => SendAsync<BorrowRequestDto>(HttpMethod.Post, $"{BorrowRequestsPath}/{id:D}/return", cancellationToken);
+
+    public Task CancelBorrowRequestAsync(Guid id, CancellationToken cancellationToken = default)
+        => SendAsync(HttpMethod.Post, $"{BorrowRequestsPath}/{id:D}/cancel", cancellationToken);
+
     private async Task<PagedResult<T>> GetPagedAsync<T>(
         string path,
         int skipCount,
         int maxResultCount,
         CancellationToken cancellationToken)
+        => await GetPagedAsync<T>($"{path}?SkipCount={skipCount}&MaxResultCount={maxResultCount}", cancellationToken);
+
+    private async Task<PagedResult<T>> GetPagedAsync<T>(string pathWithQuery, CancellationToken cancellationToken)
     {
-        using var request = await CreateRequestAsync(
-            HttpMethod.Get,
-            $"{path}?SkipCount={skipCount}&MaxResultCount={maxResultCount}",
-            cancellationToken);
+        using var request = await CreateRequestAsync(HttpMethod.Get, pathWithQuery, cancellationToken);
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -104,6 +151,25 @@ public class LibraryApiService : ILibraryApiService
 
         return await response.Content.ReadFromJsonAsync<TResult>(cancellationToken)
                ?? throw new InvalidOperationException($"The API did not return a {typeof(TResult).Name} payload.");
+    }
+
+    private async Task<TResult> SendAsync<TResult>(HttpMethod method, string path, CancellationToken cancellationToken)
+    {
+        using var request = await CreateRequestAsync(method, path, cancellationToken);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<TResult>(cancellationToken)
+               ?? throw new InvalidOperationException($"The API did not return a {typeof(TResult).Name} payload.");
+    }
+
+    private async Task SendAsync(HttpMethod method, string path, CancellationToken cancellationToken)
+    {
+        using var request = await CreateRequestAsync(method, path, cancellationToken);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 
     private async Task DeleteAsync(string path, Guid id, CancellationToken cancellationToken)

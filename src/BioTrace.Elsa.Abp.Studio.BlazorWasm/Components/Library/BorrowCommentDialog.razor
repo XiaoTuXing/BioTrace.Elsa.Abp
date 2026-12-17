@@ -1,0 +1,29 @@
+@using Variant = MudBlazor.Variant
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="_comment"
+                      Label="Comment"
+                      Lines="3"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="OnCancelClicked">Cancel</MudButton>
+        <MudButton Color="@ButtonColor" Variant="Variant.Filled" OnClick="OnSubmitClicked">@ButtonText</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private string? _comment;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string ButtonText { get; set; } = "Confirm";
+
+    [Parameter] public Color ButtonColor { get; set; } = Color.Primary;
+
+    private void OnCancelClicked() => MudDialog.Cancel();
+
+    private void OnSubmitClicked() => MudDialog.Close(DialogResult.Ok(_comment ?? string.Empty));
+}

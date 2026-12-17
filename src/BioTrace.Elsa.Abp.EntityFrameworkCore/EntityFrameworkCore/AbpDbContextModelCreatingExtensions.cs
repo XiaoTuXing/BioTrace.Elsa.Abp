@@ -74,6 +74,7 @@ public static class AbpDbContextModelCreatingExtensions
 
             b.Property(x => x.Remark).HasMaxLength(BorrowRequestConsts.MaxRemarkLength);
             b.Property(x => x.ApprovalComment).HasMaxLength(BorrowRequestConsts.MaxApprovalCommentLength);
+            b.Property(x => x.WorkflowInstanceId).HasMaxLength(BorrowRequestConsts.MaxWorkflowInstanceIdLength);
 
             b.HasIndex(x => x.ReaderId);
             b.HasIndex(x => x.BookId);

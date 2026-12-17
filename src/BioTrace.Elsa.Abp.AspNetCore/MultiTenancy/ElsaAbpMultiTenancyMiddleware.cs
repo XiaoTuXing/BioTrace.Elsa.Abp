@@ -61,6 +61,8 @@ public class ElsaAbpMultiTenancyMiddleware
 
     protected virtual bool IsElsaRequest(HttpRequest request)
     {
-        return request.Path.StartsWithSegments("/elsa", StringComparison.OrdinalIgnoreCase);
+        // Elsa API requests plus the ABP application APIs, which start and resume workflow instances.
+        return request.Path.StartsWithSegments("/elsa", StringComparison.OrdinalIgnoreCase)
+               || request.Path.StartsWithSegments("/api/app", StringComparison.OrdinalIgnoreCase);
     }
 }

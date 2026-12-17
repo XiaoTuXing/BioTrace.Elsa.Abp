@@ -18,7 +18,7 @@ public class BorrowRequestDto : EntityDto<Guid>
 
     public string? ApprovalComment { get; set; }
 
-    public Guid? WorkflowInstanceId { get; set; }
+    public string? WorkflowInstanceId { get; set; }
 
     public DateTime? DueDate { get; set; }
 

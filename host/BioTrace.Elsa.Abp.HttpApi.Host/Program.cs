@@ -42,6 +42,7 @@ try
         }
 
         await scope.ServiceProvider.GetRequiredService<ElsaAbpTenantDemoWorkflowSeeder>().SeedAsync();
+        await scope.ServiceProvider.GetRequiredService<ElsaAbpTenantBorrowWorkflowSeeder>().SeedAsync();
     }
 
     await app.RunAsync();

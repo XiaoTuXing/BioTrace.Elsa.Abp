@@ -9,6 +9,7 @@ using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Timing;
+using Volo.Abp.Threading;
 
 namespace BioTrace.Elsa.Abp.Borrowing;
 
@@ -18,18 +19,25 @@ public class BorrowRequestAppService : ApplicationService, IBorrowRequestAppServ
     private readonly IRepository<BorrowRequest, Guid> _repository;
     private readonly IRepository<Reader, Guid> _readerRepository;
     private readonly IRepository<Book, Guid> _bookRepository;
+    private readonly IBorrowRequestWorkflowManager _workflowManager;
     private readonly IClock _clock;
+
+    protected ICancellationTokenProvider CancellationTokenProvider { get; }
 
     public BorrowRequestAppService(
         IRepository<BorrowRequest, Guid> repository,
         IRepository<Reader, Guid> readerRepository,
         IRepository<Book, Guid> bookRepository,
-        IClock clock)
+        IBorrowRequestWorkflowManager workflowManager,
+        IClock clock,
+        ICancellationTokenProvider cancellationTokenProvider)
     {
         _repository = repository;
         _readerRepository = readerRepository;
         _bookRepository = bookRepository;
+        _workflowManager = workflowManager;
         _clock = clock;
+        CancellationTokenProvider = cancellationTokenProvider;
 
         LocalizationResource = typeof(AbpResource);
     }
@@ -87,16 +95,38 @@ public class BorrowRequestAppService : ApplicationService, IBorrowRequestAppServ
 
         var names = await ResolveNamesAsync([entity]);
 
+        var workflowInstanceId = await _workflowManager.TryStartAsync(
+            entity.Id,
+            names.TryGetValue(entity.ReaderId, out var readerName) ? readerName : entity.ReaderId.ToString(),
+            names.TryGetValue(entity.BookId, out var bookName) ? bookName : entity.BookId.ToString(),
+            CancellationTokenProvider.Token);
+
+        if (workflowInstanceId != null)
+        {
+            entity.StartApproval(workflowInstanceId);
+
+            await _repository.UpdateAsync(entity, autoSave: true);
+        }
+
         return ToDto(entity, names);
     }
 
     [Authorize(LibraryPermissions.BorrowRequests.Approve)]
     public virtual Task<BorrowRequestDto> ApproveAsync(Guid id, BorrowRequestApprovalDto input)
-        => TransitionAsync(id, x => x.Approve(input.Comment));
+        => TransitionAsync(
+            id,
+            x => x.Approve(input.Comment),
+            x => ResumeAsync(x, BorrowWorkflowConsts.ApprovalSignal, new Dictionary<string, object>
+            {
+                [BorrowWorkflowConsts.ApprovalCommentInput] = input.Comment ?? string.Empty
+            }));
 
     [Authorize(LibraryPermissions.BorrowRequests.Approve)]
     public virtual Task<BorrowRequestDto> RejectAsync(Guid id, BorrowRequestApprovalDto input)
-        => TransitionAsync(id, x => x.Reject(input.Comment));
+        => TransitionAsync(
+            id,
+            x => x.Reject(input.Comment),
+            x => CancelWorkflowAsync(x));
 
     [Authorize(LibraryPermissions.BorrowRequests.Lend)]
     public virtual async Task<BorrowRequestDto> LendAsync(Guid id, LendBorrowRequestDto input)
@@ -106,22 +136,39 @@ public class BorrowRequestAppService : ApplicationService, IBorrowRequestAppServ
             throw new UserFriendlyException(L["BorrowRequestDueDateMustBeFuture"]!);
         }
 
-        return await TransitionAsync(id, x => x.Lend(input.DueDate, _clock.Now));
+        return await TransitionAsync(
+            id,
+            x => x.Lend(input.DueDate, _clock.Now),
+            x => ResumeAsync(x, BorrowWorkflowConsts.LendSignal, new Dictionary<string, object>
+            {
+                [BorrowWorkflowConsts.DueDateInput] = input.DueDate
+            }));
     }
 
     [Authorize(LibraryPermissions.BorrowRequests.Lend)]
     public virtual Task<BorrowRequestDto> ReturnAsync(Guid id)
-        => TransitionAsync(id, x => x.Return(_clock.Now));
+        => TransitionAsync(
+            id,
+            x => x.Return(_clock.Now),
+            x => ResumeAsync(x, BorrowWorkflowConsts.ReturnSignal, new Dictionary<string, object>()));
 
     [Authorize(LibraryPermissions.BorrowRequests.Create)]
     public virtual async Task CancelAsync(Guid id)
     {
-        await TransitionAsync(id, x => x.Cancel());
+        await TransitionAsync(id, x => x.Cancel(), CancelWorkflowAsync);
     }
 
-    private async Task<BorrowRequestDto> TransitionAsync(Guid id, Action<BorrowRequest> transition)
+    private async Task<BorrowRequestDto> TransitionAsync(
+        Guid id,
+        Action<BorrowRequest> transition,
+        Func<BorrowRequest, Task>? workflowAction = null)
     {
         var entity = await _repository.GetAsync(id);
+
+        if (workflowAction != null)
+        {
+            await workflowAction(entity);
+        }
 
         transition(entity);
 
@@ -130,6 +177,20 @@ public class BorrowRequestAppService : ApplicationService, IBorrowRequestAppServ
         var names = await ResolveNamesAsync([entity]);
 
         return ToDto(entity, names);
+    }
+
+    private Task ResumeAsync(BorrowRequest entity, string signalName, IDictionary<string, object> input)
+    {
+        return entity.WorkflowInstanceId == null
+            ? Task.CompletedTask
+            : _workflowManager.ResumeAsync(entity.WorkflowInstanceId, signalName, input, CancellationTokenProvider.Token);
+    }
+
+    private Task CancelWorkflowAsync(BorrowRequest entity)
+    {
+        return entity.WorkflowInstanceId == null
+            ? Task.CompletedTask
+            : _workflowManager.CancelAsync(entity.WorkflowInstanceId, CancellationTokenProvider.Token);
     }
 
     private async Task<Dictionary<Guid, string>> ResolveNamesAsync(IReadOnlyCollection<BorrowRequest> requests)

@@ -1,0 +1,283 @@
+@page "/library/borrow-requests"
+@using BioTrace.Elsa.Abp.Borrowing
+@using BioTrace.Elsa.Abp.Studio.Components.Library
+@using BioTrace.Elsa.Abp.Studio.Services
+@using Variant = MudBlazor.Variant
+@inject ILibraryApiService LibraryApi
+@inject IDialogService DialogService
+@inject IAbpStudioTenantContext TenantContext
+@implements IDisposable
+
+<MudText Typo="Typo.h5" Class="mb-4">Borrow requests</MudText>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4" CloseIconClicked="() => _error = null">@_error</MudAlert>
+}
+
+<MudGrid Spacing="2" Class="mb-4">
+    <MudItem xs="12" sm="4">
+        <MudSelect T="BorrowRequestStatus?"
+                   @bind-Value="_statusFilter"
+                   @bind-Value:after="OnFilterChangedAsync"
+                   Label="Status"
+                   Clearable="true"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense">
+            @foreach (var status in Enum.GetValues<BorrowRequestStatus>())
+            {
+                <MudSelectItem T="BorrowRequestStatus?" Value="@status">@status</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   StartIcon="Icons.Material.Filled.Add"
+                   OnClick="OnCreateClicked">
+            New request
+        </MudButton>
+    </MudItem>
+</MudGrid>
+
+<MudTable T="BorrowRequestDto"
+          @ref="_table"
+          ServerData="LoadAsync"
+          Dense="true"
+          Hover="true"
+          Striped="true">
+    <HeaderContent>
+        <MudTh>Reader</MudTh>
+        <MudTh>Book</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Requested</MudTh>
+        <MudTh>Due</MudTh>
+        <MudTh>Workflow</MudTh>
+        <MudTh Style="width: 160px;">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Reader">@context.ReaderName</MudTd>
+        <MudTd DataLabel="Book">@context.BookName</MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="StatusColor(context.Status)">@context.Status</MudChip>
+        </MudTd>
+        <MudTd DataLabel="Requested">@context.RequestedDate.ToString("yyyy-MM-dd HH:mm")</MudTd>
+        <MudTd DataLabel="Due">@(context.DueDate?.ToString("yyyy-MM-dd") ?? "-")</MudTd>
+        <MudTd DataLabel="Workflow">
+            @if (context.WorkflowInstanceId is null)
+            {
+                <MudText Typo="Typo.caption">none</MudText>
+            }
+            else
+            {
+                <MudTooltip Text="@context.WorkflowInstanceId">
+                    <MudText Typo="Typo.caption">@Truncate(context.WorkflowInstanceId)</MudText>
+                </MudTooltip>
+            }
+        </MudTd>
+        <MudTd DataLabel="Actions">
+            @if (context.Status is BorrowRequestStatus.Submitted or BorrowRequestStatus.PendingApproval)
+            {
+                <MudIconButton Icon="Icons.Material.Filled.Check"
+                               Size="Size.Small"
+                               Color="Color.Success"
+                               title="Approve"
+                               OnClick="() => OnApproveClicked(context)" />
+                <MudIconButton Icon="Icons.Material.Filled.Block"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               title="Reject"
+                               OnClick="() => OnRejectClicked(context)" />
+                <MudIconButton Icon="Icons.Material.Filled.Cancel"
+                               Size="Size.Small"
+                               title="Cancel request"
+                               OnClick="() => OnCancelClicked(context)" />
+            }
+            else if (context.Status == BorrowRequestStatus.Approved)
+            {
+                <MudIconButton Icon="Icons.Material.Filled.LocalLibrary"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               title="Lend"
+                               OnClick="() => OnLendClicked(context)" />
+            }
+            else if (context.Status == BorrowRequestStatus.Borrowed)
+            {
+                <MudIconButton Icon="Icons.Material.Filled.KeyboardReturn"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               title="Return"
+                               OnClick="() => OnReturnClicked(context)" />
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No borrow requests yet.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<BorrowRequestDto> _table = default!;
+    private BorrowRequestStatus? _statusFilter;
+    private string? _error;
+
+    protected override void OnInitialized() => TenantContext.TenantChanged += OnTenantChanged;
+
+    public void Dispose() => TenantContext.TenantChanged -= OnTenantChanged;
+
+    private void OnTenantChanged() => InvokeAsync(async () =>
+    {
+        if (_table is not null)
+        {
+            await _table.ReloadServerData();
+        }
+    });
+
+    private async Task<TableData<BorrowRequestDto>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _error = null;
+            var page = await LibraryApi.GetBorrowRequestsAsync(
+                state.Page * state.PageSize,
+                state.PageSize,
+                _statusFilter,
+                cancellationToken);
+
+            return new TableData<BorrowRequestDto> { TotalItems = (int)page.TotalCount, Items = page.Items };
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            return new TableData<BorrowRequestDto> { TotalItems = 0, Items = [] };
+        }
+    }
+
+    private Task OnFilterChangedAsync() => _table.ReloadServerData();
+
+    private async Task OnCreateClicked()
+    {
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<BorrowRequestCreateDialog>("New borrow request", options);
+        var result = await dialog.Result;
+
+        if (result is not { Canceled: false, Data: CreateBorrowRequestDto input })
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.CreateBorrowRequestAsync(input));
+    }
+
+    private async Task OnApproveClicked(BorrowRequestDto request)
+    {
+        var comment = await AskForCommentAsync("Approve request", "Approve", Color.Success);
+        if (comment is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.ApproveBorrowRequestAsync(request.Id, comment));
+    }
+
+    private async Task OnRejectClicked(BorrowRequestDto request)
+    {
+        var comment = await AskForCommentAsync("Reject request", "Reject", Color.Error);
+        if (comment is null)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.RejectBorrowRequestAsync(request.Id, comment));
+    }
+
+    private async Task OnLendClicked(BorrowRequestDto request)
+    {
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<BorrowLendDialog>($"Lend '{request.BookName}'", options);
+        var result = await dialog.Result;
+
+        if (result is not { Canceled: false, Data: DateTime dueDate })
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.LendBorrowRequestAsync(request.Id, dueDate));
+    }
+
+    private async Task OnReturnClicked(BorrowRequestDto request)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Return book",
+            $"Mark '{request.BookName}' as returned by {request.ReaderName}?",
+            "Return",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.ReturnBorrowRequestAsync(request.Id));
+    }
+
+    private async Task OnCancelClicked(BorrowRequestDto request)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Cancel request",
+            $"Cancel the borrow request of '{request.BookName}' by {request.ReaderName}?",
+            "Cancel request",
+            cancelText: "Keep");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await RunAsync(() => LibraryApi.CancelBorrowRequestAsync(request.Id));
+    }
+
+    private async Task<string?> AskForCommentAsync(string title, string buttonText, Color buttonColor)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ButtonText"] = buttonText,
+            ["ButtonColor"] = buttonColor
+        };
+
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<BorrowCommentDialog>(title, parameters, options);
+        var result = await dialog.Result;
+
+        return result is { Canceled: false, Data: string comment } ? comment : null;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await _table.ReloadServerData();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static Color StatusColor(BorrowRequestStatus status) => status switch
+    {
+        BorrowRequestStatus.Submitted => Color.Default,
+        BorrowRequestStatus.PendingApproval => Color.Warning,
+        BorrowRequestStatus.Approved => Color.Info,
+        BorrowRequestStatus.Borrowed => Color.Primary,
+        BorrowRequestStatus.Returned => Color.Success,
+        BorrowRequestStatus.Rejected => Color.Error,
+        _ => Color.Dark
+    };
+
+    private static string Truncate(string value) => value.Length <= 12 ? value : value[..12] + "…";
+}

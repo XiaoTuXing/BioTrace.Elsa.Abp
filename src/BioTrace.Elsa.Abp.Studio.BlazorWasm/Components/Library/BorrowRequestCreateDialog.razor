@@ -1,0 +1,77 @@
+@using BioTrace.Elsa.Abp.Books
+@using BioTrace.Elsa.Abp.Borrowing
+@using BioTrace.Elsa.Abp.Readers
+@using BioTrace.Elsa.Abp.Studio.Services
+@using Variant = MudBlazor.Variant
+@inject ILibraryApiService LibraryApi
+
+<MudDialog>
+    <DialogContent>
+        <MudSelect T="Guid"
+                   @bind-Value="_model.ReaderId"
+                   Label="Reader"
+                   Class="mb-3"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense">
+            @foreach (var reader in _readers)
+            {
+                <MudSelectItem T="Guid" Value="@reader.Id">@reader.FirstName @reader.LastName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid"
+                   @bind-Value="_model.BookId"
+                   Label="Book"
+                   Class="mb-3"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense">
+            @foreach (var book in _books)
+            {
+                <MudSelectItem T="Guid" Value="@book.Id">@book.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_model.Remark"
+                      Label="Remark"
+                      Lines="2"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense" />
+        @if (!string.IsNullOrWhiteSpace(_validationError))
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-3">@_validationError</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="OnCancelClicked">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="OnSubmitClicked">Submit request</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly CreateBorrowRequestDto _model = new();
+    private List<ReaderDto> _readers = [];
+    private List<BookDto> _books = [];
+    private string? _validationError;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var readers = await LibraryApi.GetReadersAsync(0, 1000);
+        _readers = readers.Items;
+
+        var books = await LibraryApi.GetBooksAsync(0, 1000);
+        _books = books.Items;
+    }
+
+    private void OnCancelClicked() => MudDialog.Cancel();
+
+    private void OnSubmitClicked()
+    {
+        if (_model.ReaderId == Guid.Empty || _model.BookId == Guid.Empty)
+        {
+            _validationError = "Select both a reader and a book.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

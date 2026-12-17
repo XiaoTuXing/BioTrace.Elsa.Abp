@@ -1,4 +1,5 @@
 using BioTrace.Elsa.Abp.Books;
+using BioTrace.Elsa.Abp.Borrowing;
 using BioTrace.Elsa.Abp.Readers;
 using BioTrace.Elsa.Abp.Studio.Models;
 
@@ -25,4 +26,17 @@ public interface ILibraryApiService
     Task<ReaderDto> CreateReaderAsync(ReaderCreateUpdateDto input, CancellationToken cancellationToken = default);
     Task<ReaderDto> UpdateReaderAsync(Guid id, ReaderCreateUpdateDto input, CancellationToken cancellationToken = default);
     Task DeleteReaderAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<PagedResult<BorrowRequestDto>> GetBorrowRequestsAsync(
+        int skipCount,
+        int maxResultCount,
+        BorrowRequestStatus? status = null,
+        CancellationToken cancellationToken = default);
+
+    Task<BorrowRequestDto> CreateBorrowRequestAsync(CreateBorrowRequestDto input, CancellationToken cancellationToken = default);
+    Task<BorrowRequestDto> ApproveBorrowRequestAsync(Guid id, string? comment, CancellationToken cancellationToken = default);
+    Task<BorrowRequestDto> RejectBorrowRequestAsync(Guid id, string? comment, CancellationToken cancellationToken = default);
+    Task<BorrowRequestDto> LendBorrowRequestAsync(Guid id, DateTime dueDate, CancellationToken cancellationToken = default);
+    Task<BorrowRequestDto> ReturnBorrowRequestAsync(Guid id, CancellationToken cancellationToken = default);
+    Task CancelBorrowRequestAsync(Guid id, CancellationToken cancellationToken = default);
 }
